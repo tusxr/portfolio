@@ -5,6 +5,8 @@ import { videoFrom } from './video'
  * What /admin can edit. The forms, the lists and the checks on saving are all built from this file,
  * so adding a field means adding a line here and a column in supabase/setup.sql.
  */
+/** For images the site always shows in one shape: width divided by height, and the width it looks sharp at. */
+export type Shape = { ratio: number; width: number }
 export type Field = {
   key: string
   label: string
@@ -13,6 +15,7 @@ export type Field = {
   required?: boolean
   max?: number
   options?: [string, string][]
+  shape?: Shape
 }
 
 const entry = (org: string, tag: string): Field[] => [
@@ -21,7 +24,7 @@ const entry = (org: string, tag: string): Field[] => [
   { key: 'tag', label: 'Tag', type: 'text', max: 60, help: tag },
   { key: 'period', label: 'Dates', type: 'text', max: 60, help: 'For example: Jan 2026 - Present' },
   { key: 'place', label: 'Place', type: 'text', max: 80 },
-  { key: 'logo_url', label: 'Logo', type: 'image', help: 'Without one, the first two letters of the name are shown.' },
+  { key: 'logo_url', label: 'Logo', type: 'image', shape: { ratio: 1, width: 96 }, help: 'Without one, the first two letters of the name are shown.' },
   { key: 'url', label: 'Link', type: 'url', help: 'Their website, or your certificate.' },
   { key: 'points', label: 'Highlights', type: 'lines', max: 600, help: 'One per line. Put ** around words to make them bold.' },
   { key: 'skills', label: 'Skills and technologies', type: 'tags' },
@@ -72,8 +75,8 @@ export const fieldsOf = (t: Table): Field[] => COLLECTIONS[t].fields
 export const PROFILE_FIELDS: Field[] = [
   { key: 'name', label: 'Name', type: 'text', required: true, max: 80 },
   { key: 'initials', label: 'Initials', type: 'text', max: 3, help: 'Shown when there is no photo.' },
-  { key: 'photo_url', label: 'Photo', type: 'image' },
-  { key: 'banner_url', label: 'Banner', type: 'image', help: 'Wide images work best. Without one, the snowy mountains are shown.' },
+  { key: 'photo_url', label: 'Photo', type: 'image', shape: { ratio: 1, width: 246 } },
+  { key: 'banner_url', label: 'Banner', type: 'image', shape: { ratio: 3, width: 960 }, help: 'Wide images work best. Without one, the snowy mountains are shown.' },
   { key: 'roles', label: 'Roles', type: 'tags', help: 'These take turns under your name.' },
   { key: 'place', label: 'Place', type: 'text', max: 80 },
   { key: 'time_zone', label: 'Time zone', type: 'text', max: 60, help: 'For example: Asia/Kolkata. Leave empty to show each visitor their own time.' },

@@ -47,6 +47,7 @@ If you add your own domain, also set `NEXT_PUBLIC_SITE_URL` to it, then publish 
 
 - **Save draft** keeps an item hidden. **Publish** shows it. Sections with nothing published stay hidden.
 - Bio, highlights and write-ups accept `**bold**` and `[links](https://example.com)`. Write-ups also accept `## Headings` and `- lists`.
+- When you upload a photo, logo, banner or cover, a window lets you choose which part to use. Press **Crop** to change it later, or to crop an image in a project's gallery.
 - Large photos are made smaller before they upload.
 - Videos: upload short clips up to 50 MB, or paste a YouTube or Vimeo link. Use links for longer videos. An unlisted YouTube video works.
 - Contact messages arrive under **Messages**. They are not sent to your email.
@@ -79,4 +80,4 @@ Clear the editor afterwards so the password is not left in a saved query.
 | `lib/schema.ts` | The fields each form has, and their checks |
 | `lib/sample.ts` | The sample content shown before Supabase is connected |
 | `supabase/setup.sql` | Tables, access rules and file storage |
-| `public` | The mountain scenes |
+| `public` | The mountain scenes. The banner uses the four layer files of each one |

@@ -1,8 +1,9 @@
 'use client'
 import { useId, useRef, useState } from 'react'
-import type { Field } from '@/lib/schema'
+import type { Field, Shape } from '@/lib/schema'
 import type { Media, Step } from '@/lib/types'
 import { videoFrom } from '@/lib/video'
+import { Crop } from './crop'
 import { upload } from './upload'
 
 type P<T> = { f: Field; value: T; set: (v: T) => void; error?: string }
@@ -80,21 +81,57 @@ function useUpload(busy: Busy) {
   return { send, view, going: !!state.name }
 }
 
+/** The full image behind each crop made since the page was opened, so cropping again can bring back what was cut off. */
+const originals = new Map<string, File>()
+type Then = (cropped: File, from: File) => void
+
+/** Opens the crop window for a new file, or for an image that is already uploaded. */
+function useCrop() {
+  const [job, setJob] = useState<{ file: File; whole: boolean; then: Then } | null>(null)
+  const [error, setError] = useState('')
+  const [opening, setOpening] = useState(false)
+  const file = (f: File, then: Then) => { setError(''); setJob({ file: f, whole: true, then }) }
+  const url = async (link: string, then: Then) => {
+    const known = originals.get(link)
+    if (known) return file(known, then)
+    setError(''); setOpening(true)
+    try {
+      const r = await fetch(link, { cache: 'reload' })
+      const blob = await r.blob()
+      if (!r.ok || !blob.type.startsWith('image/')) throw new Error()
+      if (blob.type === 'image/gif') setError('GIFs cannot be cropped, because they would stop moving.')
+      else setJob({ file: new File([blob], 'image', { type: blob.type }), whole: false, then })
+    } catch {
+      setError('This image could not be opened for cropping. If it is on another website, save it to your computer and upload it here.')
+    }
+    setOpening(false)
+  }
+  const view = (shape?: Shape) => <>
+    {error && <p className="bad" role="alert">{error}</p>}
+    {job && <Crop file={job.file} whole={job.whole} shape={shape} close={() => setJob(null)} done={f => { setJob(null); job.then(f, job.file) }} />}
+  </>
+  return { file, url, view, opening }
+}
+
 function FilePick({ common, f, value, set, busy }: { common: object; f: Field; value: string; set: (v: string) => void; busy: Busy }) {
   const input = useRef<HTMLInputElement>(null)
   const up = useUpload(busy)
+  const crop = useCrop()
   const image = f.type === 'image'
+  const send: Then = (file, from) => up.send([file], url => { originals.set(url, from); set(url) })
   return (
     <div>
       {value && image && <img className="thumb" src={value} alt="" />}
       <div className="row">
         <input {...common} type="text" inputMode="url" placeholder="Upload, or paste a link" value={value} onChange={e => set(e.target.value)} />
         <button type="button" className="b" disabled={up.going} onClick={() => input.current!.click()}>{value ? 'Replace' : 'Upload'}</button>
+        {value && image && <button type="button" className="b" disabled={up.going || crop.opening} onClick={() => crop.url(value, send)}>Crop</button>}
         {value && <button type="button" className="b" onClick={() => set('')}>Remove</button>}
       </div>
       <input ref={input} type="file" hidden data-field={f.key} accept={image ? 'image/jpeg,image/png,image/webp,image/gif,image/avif' : 'application/pdf'}
-        onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) up.send([file], set) }} />
+        onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; if (image && file.type !== 'image/gif') crop.file(file, send); else up.send([file], set) }} />
       {up.view}
+      {crop.view(f.shape)}
     </div>
   )
 }
@@ -120,6 +157,8 @@ function MediaList({ id, value, set, busy }: { id: string; value: Media[]; set: 
   latest.current = value
   const change = (v: Media[]) => { latest.current = v; set(v) }
   const up = useUpload(busy)
+  const crop = useCrop()
+  const recrop = (old: string) => crop.url(old, (file, from) => up.send([file], url => { originals.set(url, from); change(latest.current.map(m => (m.url === old ? { ...m, url } : m))) }))
   const [link, setLink] = useState('')
   const [wrong, setWrong] = useState(false)
   const addLink = () => {
@@ -137,6 +176,7 @@ function MediaList({ id, value, set, busy }: { id: string; value: Media[]; set: 
           <div className="mini">
             <button type="button" className="b" aria-label={`Move item ${i + 1} up`} disabled={!i} onClick={() => move(i, -1)}>↑</button>
             <button type="button" className="b" aria-label={`Move item ${i + 1} down`} disabled={i === value.length - 1} onClick={() => move(i, 1)}>↓</button>
+            {m.type === 'image' && <button type="button" className="b" aria-label={`Crop item ${i + 1}`} disabled={up.going || crop.opening} onClick={() => recrop(m.url)}>Crop</button>}
             <button type="button" className="b" onClick={() => change(value.filter((_, j) => j !== i))}>Remove</button>
           </div>
         </div>
@@ -145,6 +185,7 @@ function MediaList({ id, value, set, busy }: { id: string; value: Media[]; set: 
       <input ref={files} type="file" hidden multiple data-field="media" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"
         onChange={e => { const list = [...(e.target.files ?? [])]; e.target.value = ''; if (list.length) up.send(list, (url, file) => change([...latest.current, { type: file.type.startsWith('video/') ? 'video' : 'image', url, caption: '' }])) }} />
       {up.view}
+      {crop.view()}
       <div className="row">
         <input aria-label="YouTube or Vimeo link" inputMode="url" placeholder="Or paste a YouTube or Vimeo link" value={link} onChange={e => { setLink(e.target.value); setWrong(false) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addLink() } }} />
         <button type="button" className="b" disabled={!link.trim()} onClick={addLink}>Add video</button>

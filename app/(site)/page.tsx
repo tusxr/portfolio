@@ -2,6 +2,7 @@ import { Contact } from '@/components/contact'
 import { CommitChart } from '@/components/commits'
 import { Clock, OpenSearch, Roles, ThemeButton } from '@/components/live'
 import { ProjectPicker } from '@/components/projects'
+import { Scene } from '@/components/scene'
 import { Snow } from '@/components/snow'
 import { Bold, Entries, Icon, Strip, ViewAll } from '@/components/ui'
 import { getCommits, getSite, sampleCommits } from '@/lib/content'
@@ -17,7 +18,7 @@ export default async function Home() {
     <>
       <main>
         <div id="home" className="scene">
-          {p.banner_url && <img src={p.banner_url} alt="" />}
+          <Scene image={p.banner_url} />
           <Snow />
           <Clock id="led" locale="en-GB" zone={p.time_zone} hidden />
         </div>
